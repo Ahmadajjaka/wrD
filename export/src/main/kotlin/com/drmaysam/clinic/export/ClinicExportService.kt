@@ -34,17 +34,25 @@ class ClinicExportService {
     private val ivoryColor = Color(244, 239, 230)
     private val darkText = Color(35, 32, 29)
 
-    private fun shapeArabicIfNeeded(text: String): String { private fun shapeArabicForCell(text: String): String {
-    return shapeArabicIfNeeded(text)
-    }
+        private fun shapeArabicIfNeeded(text: String): String {
         return try {
-            val shaper = ArabicShaping(ArabicShaping.LETTERS_SHAPE or ArabicShaping.LENGTH_GROW_SHRINK)
+            val shaper = ArabicShaping(
+                ArabicShaping.LETTERS_SHAPE or
+                    ArabicShaping.LENGTH_GROW_SHRINK
+            )
             val shaped = shaper.shape(text)
-            val bidi = Bidi(shaped, Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT)
+            val bidi = Bidi(
+                shaped,
+                Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT
+            )
             bidi.writeReordered(Bidi.DO_MIRRORING.toInt())
         } catch (_: Exception) {
             text
         }
+    }
+
+    private fun shapeArabicForCell(text: String): String {
+        return shapeArabicIfNeeded(text)
     }
 
     private fun resolvePdfBaseFont(): BaseFont {
