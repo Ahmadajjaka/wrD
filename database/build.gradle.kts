@@ -17,6 +17,7 @@ sqldelight {
     databases {
         create("ClinicDatabase") {
             packageName.set("com.drmaysam.clinic.database")
+            dialect("app.cash.sqldelight:sqlite-3-38-dialect:2.0.2")
         }
     }
 }

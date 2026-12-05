@@ -306,8 +306,14 @@ SELECT file_number FROM Patients ORDER BY created_at DESC LIMIT 1;
 
 -- MedicalHistory
 upsertMedicalHistory:
-INSERT OR REPLACE INTO MedicalHistory(id, patient_id, general_history, chronic_diseases, allergies, medications, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?);
+INSERT INTO MedicalHistory(id, patient_id, general_history, chronic_diseases, allergies, medications, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(patient_id) DO UPDATE SET
+    general_history = excluded.general_history,
+    chronic_diseases = excluded.chronic_diseases,
+    allergies = excluded.allergies,
+    medications = excluded.medications,
+    updated_at = excluded.updated_at;
 
 getMedicalHistoryByPatient:
 SELECT * FROM MedicalHistory WHERE patient_id = ?;
@@ -400,6 +406,7 @@ upsertDentalChart:
 INSERT INTO DentalChart(id, patient_id, fdi_tooth_number, is_deciduous, condition, notes, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(patient_id, fdi_tooth_number) DO UPDATE SET
+    is_deciduous = excluded.is_deciduous,
     condition = excluded.condition,
     notes = excluded.notes,
     updated_at = excluded.updated_at;
@@ -545,8 +552,11 @@ DELETE FROM Attachments WHERE id = ?;
 
 -- Settings
 upsertSetting:
-INSERT OR REPLACE INTO Settings(setting_key, setting_value, updated_at)
-VALUES (?, ?, ?);
+INSERT INTO Settings(setting_key, setting_value, updated_at)
+VALUES (?, ?, ?)
+ON CONFLICT(setting_key) DO UPDATE SET
+    setting_value = excluded.setting_value,
+    updated_at = excluded.updated_at;
 
 getAllSettings:
 SELECT * FROM Settings;

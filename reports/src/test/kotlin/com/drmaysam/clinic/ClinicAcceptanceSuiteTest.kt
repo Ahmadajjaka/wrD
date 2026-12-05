@@ -101,13 +101,23 @@ class ClinicAcceptanceSuiteTest {
             assertEquals(2, visitRepo.getVisitsForPatient(patient.id).size)
             assertTrue(v1.id != v2.id)
 
-            // 4. Interactive FDI Dental Chart multi-tooth treatment + attachment
+            // 4. Interactive FDI Dental Chart multi-tooth treatment + non-duplicate upsert check + attachment
             val chartRepo = DentalChartRepository(db, audit)
             chartRepo.recordTreatmentOnTeeth(
-                admin, patient.id, listOf(16, 26), ToothCondition.ROOT_CANAL, "علاج عصب", 900_000.0, 13500.0, "جلسة أولى", v1.id
+                admin, patient.id, listOf(16, 26), ToothCondition.CARIES, "فحص أولي", 0.0, 13500.0, "تسوس", v1.id
             )
-            assertEquals(ToothCondition.ROOT_CANAL, chartRepo.getChartForPatient(patient.id)[16]?.condition)
-            assertEquals(ToothCondition.ROOT_CANAL, chartRepo.getChartForPatient(patient.id)[26]?.condition)
+            val initialTooth16Id = chartRepo.getChartForPatient(patient.id)[16]?.id
+            assertNotNull(initialTooth16Id)
+
+            chartRepo.recordTreatmentOnTeeth(
+                admin, patient.id, listOf(16), ToothCondition.ROOT_CANAL, "علاج عصب", 900_000.0, 13500.0, "جلسة أولى", v1.id
+            )
+            val updatedChart = chartRepo.getChartForPatient(patient.id)
+            assertEquals(2, updatedChart.size) // only teeth 16 and 26, no duplicate 16 row
+            assertEquals(initialTooth16Id, updatedChart[16]?.id) // preserved row ID, not deleted/replaced
+            assertEquals(ToothCondition.ROOT_CANAL, updatedChart[16]?.condition)
+            assertEquals(ToothCondition.CARIES, updatedChart[26]?.condition)
+            assertEquals(2, chartRepo.getTreatmentsForTooth(patient.id, 16).size)
 
             val sampleImg = File(tempRoot, "xray.png").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
             patientRepo.addAttachment(admin, patient.id, sampleImg, "أشعة سن 16", v1.id, 16)

@@ -113,9 +113,10 @@ val generateWindowsIcon by tasks.registering {
 }
 
 tasks.matching {
-    it.name.contains("package", ignoreCase = true) ||
-        it.name.contains("createDistributable", ignoreCase = true) ||
-        it.name.contains("run", ignoreCase = true)
+    it.name.startsWith("package") ||
+        it.name.contains("Distributable", ignoreCase = true) ||
+        it.name.contains("AppResources", ignoreCase = true) ||
+        it.name == "run"
 }.configureEach {
     dependsOn(generateWindowsIcon)
 }
