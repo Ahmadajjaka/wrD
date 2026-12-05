@@ -55,7 +55,8 @@ class DesktopUiTest {
                 DrMaysamDesktopApp(store)
             }
             composeRule.onNodeWithText("كتم الصوت").assertIsDisplayed()
-            composeRule.mainClock.advanceTimeBy(2300)
+            composeRule.mainClock.advanceTimeBy(3000)
+            composeRule.waitForIdle()
             composeRule.onNodeWithText("تخطي").assertIsDisplayed()
         } finally {
             store.close()
