@@ -34,7 +34,9 @@ class ClinicExportService {
     private val ivoryColor = Color(244, 239, 230)
     private val darkText = Color(35, 32, 29)
 
-    private fun shapeArabicIfNeeded(text: String): String {
+    private fun shapeArabicIfNeeded(text: String): String { private fun shapeArabicForCell(text: String): String {
+    return shapeArabicIfNeeded(text)
+    }
         return try {
             val shaper = ArabicShaping(ArabicShaping.LETTERS_SHAPE or ArabicShaping.LENGTH_GROW_SHRINK)
             val shaped = shaper.shape(text)
