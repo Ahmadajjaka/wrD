@@ -1,0 +1,64 @@
+name: Build DR. MAYSAM Windows Installer
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: Build & Package Windows MSI / EXE
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Run Unit, Database & UI Tests
+        run: gradle test --no-daemon --stacktrace
+
+      - name: Build Windows MSI & EXE Installers
+        run: gradle :desktopui:packageMsi :desktopui:packageExe --no-daemon --stacktrace
+
+      - name: Prepare Final Named Installers
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "release" | Out-Null
+          $msi = Get-ChildItem -Path "desktopui/build/compose/binaries/main/msi" -Filter "*.msi" | Select-Object -First 1
+          if ($null -eq $msi) { throw "MSI installer was not generated!" }
+          Copy-Item $msi.FullName -Destination "release/DR_MAYSAM.msi"
+
+          $exe = Get-ChildItem -Path "desktopui/build/compose/binaries/main/exe" -Filter "*.exe" | Select-Object -First 1
+          if ($null -ne $exe) {
+            Copy-Item $exe.FullName -Destination "release/DR_MAYSAM_Setup.exe"
+          }
+          Get-ChildItem "release"
+
+      - name: Upload DR. MAYSAM Windows Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DR_MAYSAM-Windows-Installer
+          path: |
+            release/DR_MAYSAM.msi
+            release/DR_MAYSAM_Setup.exe
+          if-no-files-found: error
+
+      - name: Upload Test Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DR_MAYSAM-Test-Reports
+          path: "**/build/reports/tests/test/**"

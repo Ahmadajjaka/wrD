@@ -1,0 +1,555 @@
+-- DR. MAYSAM Dental Clinic Management System - SQLite Schema (17 Tables)
+
+-- 1. Patients
+CREATE TABLE IF NOT EXISTS Patients (
+    id TEXT NOT NULL PRIMARY KEY,
+    file_number TEXT NOT NULL UNIQUE,
+    full_name TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    birth_date TEXT NOT NULL,
+    age INTEGER NOT NULL,
+    gender TEXT NOT NULL,
+    address TEXT NOT NULL,
+    notes TEXT NOT NULL,
+    is_archived INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_patients_name ON Patients(full_name);
+CREATE INDEX IF NOT EXISTS idx_patients_phone ON Patients(phone);
+CREATE INDEX IF NOT EXISTS idx_patients_file_number ON Patients(file_number);
+
+-- 2. MedicalHistory
+CREATE TABLE IF NOT EXISTS MedicalHistory (
+    id TEXT NOT NULL PRIMARY KEY,
+    patient_id TEXT NOT NULL UNIQUE,
+    general_history TEXT NOT NULL,
+    chronic_diseases TEXT NOT NULL,
+    allergies TEXT NOT NULL,
+    medications TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    FOREIGN KEY (patient_id) REFERENCES Patients(id) ON DELETE CASCADE
+);
+
+-- 3. Services
+CREATE TABLE IF NOT EXISTS Services (
+    id TEXT NOT NULL PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name_ar TEXT NOT NULL,
+    name_en TEXT NOT NULL,
+    default_price_syp REAL NOT NULL,
+    default_price_usd REAL NOT NULL,
+    duration_minutes INTEGER NOT NULL,
+    is_exam_or_consultation INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    updated_at INTEGER NOT NULL
+);
+
+-- 4. Appointments
+CREATE TABLE IF NOT EXISTS Appointments (
+    id TEXT NOT NULL PRIMARY KEY,
+    patient_id TEXT NOT NULL,
+    service_id TEXT,
+    appointment_date TEXT NOT NULL,
+    start_time TEXT NOT NULL,
+    end_time TEXT NOT NULL,
+    duration_minutes INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    notes TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    FOREIGN KEY (patient_id) REFERENCES Patients(id) ON DELETE CASCADE,
+    FOREIGN KEY (service_id) REFERENCES Services(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_appointments_date ON Appointments(appointment_date);
+CREATE INDEX IF NOT EXISTS idx_appointments_patient ON Appointments(patient_id);
+
+-- 5. Visits
+CREATE TABLE IF NOT EXISTS Visits (
+    id TEXT NOT NULL PRIMARY KEY,
+    patient_id TEXT NOT NULL,
+    appointment_id TEXT,
+    visit_date_time TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    chief_complaint TEXT NOT NULL,
+    examination TEXT NOT NULL,
+    diagnosis TEXT NOT NULL,
+    treatment_plan TEXT NOT NULL,
+    medical_procedure TEXT NOT NULL,
+    treated_teeth TEXT NOT NULL,
+    doctor_notes TEXT NOT NULL,
+    services_summary TEXT NOT NULL,
+    total_cost_syp REAL NOT NULL,
+    paid_amount_syp REAL NOT NULL,
+    remaining_amount_syp REAL NOT NULL,
+    next_review_date TEXT,
+    created_at INTEGER NOT NULL,
+    FOREIGN KEY (patient_id) REFERENCES Patients(id) ON DELETE CASCADE,
+    FOREIGN KEY (appointment_id) REFERENCES Appointments(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_visits_patient ON Visits(patient_id);
+
+-- 6. DentalChart
+CREATE TABLE IF NOT EXISTS DentalChart (
+    id TEXT NOT NULL PRIMARY KEY,
+    patient_id TEXT NOT NULL,
+    fdi_tooth_number INTEGER NOT NULL,
+    is_deciduous INTEGER NOT NULL DEFAULT 0,
+    condition TEXT NOT NULL,
+    notes TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE(patient_id, fdi_tooth_number),
+    FOREIGN KEY (patient_id) REFERENCES Patients(id) ON DELETE CASCADE
+);
+
+-- 7. Treatments
+CREATE TABLE IF NOT EXISTS Treatments (
+    id TEXT NOT NULL PRIMARY KEY,
+    patient_id TEXT NOT NULL,
+    visit_id TEXT,
+    fdi_tooth_number INTEGER NOT NULL,
+    condition TEXT NOT NULL,
+    procedure_name TEXT NOT NULL,
+    cost_syp REAL NOT NULL,
+    cost_usd REAL NOT NULL,
+    notes TEXT NOT NULL,
+    treated_at INTEGER NOT NULL,
+    FOREIGN KEY (patient_id) REFERENCES Patients(id) ON DELETE CASCADE,
+    FOREIGN KEY (visit_id) REFERENCES Visits(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_treatments_patient_tooth ON Treatments(patient_id, fdi_tooth_number);
+
+-- 8. Invoices
+CREATE TABLE IF NOT EXISTS Invoices (
+    id TEXT NOT NULL PRIMARY KEY,
+    invoice_number TEXT NOT NULL UNIQUE,
+    patient_id TEXT NOT NULL,
+    visit_id TEXT,
+    currency TEXT NOT NULL,
+    exchange_rate_syp_per_usd REAL NOT NULL,
+    subtotal_amount REAL NOT NULL,
+    discount_amount REAL NOT NULL,
+    total_amount REAL NOT NULL,
+    paid_amount REAL NOT NULL,
+    remaining_amount REAL NOT NULL,
+    issued_at INTEGER NOT NULL,
+    notes TEXT NOT NULL,
+    FOREIGN KEY (patient_id) REFERENCES Patients(id) ON DELETE CASCADE,
+    FOREIGN KEY (visit_id) REFERENCES Visits(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_invoices_patient ON Invoices(patient_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_issued ON Invoices(issued_at);
+
+-- 9. InvoiceItems
+CREATE TABLE IF NOT EXISTS InvoiceItems (
+    id TEXT NOT NULL PRIMARY KEY,
+    invoice_id TEXT NOT NULL,
+    service_id TEXT,
+    service_name_ar TEXT NOT NULL,
+    service_name_en TEXT NOT NULL,
+    quantity INTEGER NOT NULL,
+    unit_price REAL NOT NULL,
+    total_price REAL NOT NULL,
+    custom_override_applied INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (invoice_id) REFERENCES Invoices(id) ON DELETE CASCADE,
+    FOREIGN KEY (service_id) REFERENCES Services(id) ON DELETE SET NULL
+);
+
+-- 10. Payments
+CREATE TABLE IF NOT EXISTS Payments (
+    id TEXT NOT NULL PRIMARY KEY,
+    receipt_number TEXT NOT NULL UNIQUE,
+    invoice_id TEXT NOT NULL,
+    patient_id TEXT NOT NULL,
+    amount REAL NOT NULL,
+    currency TEXT NOT NULL,
+    exchange_rate_syp_per_usd REAL NOT NULL,
+    amount_in_syp REAL NOT NULL,
+    payment_method TEXT NOT NULL,
+    paid_at INTEGER NOT NULL,
+    notes TEXT NOT NULL,
+    FOREIGN KEY (invoice_id) REFERENCES Invoices(id) ON DELETE CASCADE,
+    FOREIGN KEY (patient_id) REFERENCES Patients(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_payments_invoice ON Payments(invoice_id);
+CREATE INDEX IF NOT EXISTS idx_payments_patient ON Payments(patient_id);
+CREATE INDEX IF NOT EXISTS idx_payments_date ON Payments(paid_at);
+
+-- 11. Expenses
+CREATE TABLE IF NOT EXISTS Expenses (
+    id TEXT NOT NULL PRIMARY KEY,
+    category TEXT NOT NULL,
+    description TEXT NOT NULL,
+    amount REAL NOT NULL,
+    currency TEXT NOT NULL,
+    exchange_rate_syp_per_usd REAL NOT NULL,
+    amount_in_syp REAL NOT NULL,
+    spent_at INTEGER NOT NULL,
+    notes TEXT NOT NULL
+);
+
+-- 12. CashTransactions
+CREATE TABLE IF NOT EXISTS CashTransactions (
+    id TEXT NOT NULL PRIMARY KEY,
+    type TEXT NOT NULL,
+    reference_id TEXT,
+    description TEXT NOT NULL,
+    amount_in_syp REAL NOT NULL,
+    amount_in_usd REAL NOT NULL,
+    currency TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+-- 13. Users
+CREATE TABLE IF NOT EXISTS Users (
+    id TEXT NOT NULL PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    display_name_ar TEXT NOT NULL,
+    display_name_en TEXT NOT NULL,
+    role TEXT NOT NULL,
+    pin_hash TEXT NOT NULL,
+    pin_salt TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    can_secretary_view_financials INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+);
+
+-- 14. Notifications
+CREATE TABLE IF NOT EXISTS Notifications (
+    id TEXT NOT NULL PRIMARY KEY,
+    title_ar TEXT NOT NULL,
+    title_en TEXT NOT NULL,
+    message_ar TEXT NOT NULL,
+    message_en TEXT NOT NULL,
+    trigger_at INTEGER NOT NULL,
+    is_read INTEGER NOT NULL DEFAULT 0,
+    related_appointment_id TEXT,
+    FOREIGN KEY (related_appointment_id) REFERENCES Appointments(id) ON DELETE CASCADE
+);
+
+-- 15. AuditLogs
+CREATE TABLE IF NOT EXISTS AuditLogs (
+    id TEXT NOT NULL PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    username TEXT NOT NULL,
+    action TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    details TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_created ON AuditLogs(created_at);
+
+-- 16. Attachments
+CREATE TABLE IF NOT EXISTS Attachments (
+    id TEXT NOT NULL PRIMARY KEY,
+    patient_id TEXT NOT NULL,
+    visit_id TEXT,
+    fdi_tooth_number INTEGER,
+    title TEXT NOT NULL,
+    file_path TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    FOREIGN KEY (patient_id) REFERENCES Patients(id) ON DELETE CASCADE,
+    FOREIGN KEY (visit_id) REFERENCES Visits(id) ON DELETE SET NULL
+);
+
+-- 17. Settings
+CREATE TABLE IF NOT EXISTS Settings (
+    setting_key TEXT NOT NULL PRIMARY KEY,
+    setting_value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+-- ======================== QUERIES ========================
+
+-- Patients
+insertPatient:
+INSERT INTO Patients(id, file_number, full_name, phone, birth_date, age, gender, address, notes, is_archived, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updatePatient:
+UPDATE Patients
+SET full_name = ?, phone = ?, birth_date = ?, age = ?, gender = ?, address = ?, notes = ?, updated_at = ?
+WHERE id = ?;
+
+setPatientArchived:
+UPDATE Patients SET is_archived = ?, updated_at = ? WHERE id = ?;
+
+getPatientById:
+SELECT * FROM Patients WHERE id = ?;
+
+getAllPatients:
+SELECT * FROM Patients WHERE is_archived = ? ORDER BY created_at DESC;
+
+searchPatients:
+SELECT * FROM Patients
+WHERE is_archived = :isArchived
+  AND (full_name LIKE '%' || :query || '%' OR phone LIKE '%' || :query || '%' OR file_number LIKE '%' || :query || '%')
+ORDER BY updated_at DESC;
+
+countAllActivePatients:
+SELECT COUNT(*) FROM Patients WHERE is_archived = 0;
+
+countPatientsCreatedSince:
+SELECT COUNT(*) FROM Patients WHERE created_at >= ?;
+
+getMaxFileNumberSeq:
+SELECT file_number FROM Patients ORDER BY created_at DESC LIMIT 1;
+
+-- MedicalHistory
+upsertMedicalHistory:
+INSERT OR REPLACE INTO MedicalHistory(id, patient_id, general_history, chronic_diseases, allergies, medications, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+getMedicalHistoryByPatient:
+SELECT * FROM MedicalHistory WHERE patient_id = ?;
+
+-- Services
+insertService:
+INSERT INTO Services(id, code, name_ar, name_en, default_price_syp, default_price_usd, duration_minutes, is_exam_or_consultation, is_active, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateService:
+UPDATE Services
+SET name_ar = ?, name_en = ?, default_price_syp = ?, default_price_usd = ?, duration_minutes = ?, is_exam_or_consultation = ?, is_active = ?, updated_at = ?
+WHERE id = ?;
+
+deleteService:
+DELETE FROM Services WHERE id = ?;
+
+getAllServices:
+SELECT * FROM Services ORDER BY is_exam_or_consultation DESC, name_ar ASC;
+
+getActiveServices:
+SELECT * FROM Services WHERE is_active = 1 ORDER BY is_exam_or_consultation DESC, name_ar ASC;
+
+getServiceById:
+SELECT * FROM Services WHERE id = ?;
+
+getServiceByCode:
+SELECT * FROM Services WHERE code = ?;
+
+-- Appointments
+insertAppointment:
+INSERT INTO Appointments(id, patient_id, service_id, appointment_date, start_time, end_time, duration_minutes, status, notes, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateAppointment:
+UPDATE Appointments
+SET patient_id = ?, service_id = ?, appointment_date = ?, start_time = ?, end_time = ?, duration_minutes = ?, status = ?, notes = ?, updated_at = ?
+WHERE id = ?;
+
+updateAppointmentStatus:
+UPDATE Appointments SET status = ?, updated_at = ? WHERE id = ?;
+
+getAppointmentsByDateRange:
+SELECT a.*, p.full_name AS patient_name, p.file_number AS patient_file_number, COALESCE(s.name_ar, '') AS service_name_ar, COALESCE(s.name_en, '') AS service_name_en
+FROM Appointments a
+INNER JOIN Patients p ON p.id = a.patient_id
+LEFT JOIN Services s ON s.id = a.service_id
+WHERE a.appointment_date >= ? AND a.appointment_date <= ?
+ORDER BY a.appointment_date ASC, a.start_time ASC;
+
+getAppointmentsForDay:
+SELECT a.*, p.full_name AS patient_name, p.file_number AS patient_file_number, COALESCE(s.name_ar, '') AS service_name_ar, COALESCE(s.name_en, '') AS service_name_en
+FROM Appointments a
+INNER JOIN Patients p ON p.id = a.patient_id
+LEFT JOIN Services s ON s.id = a.service_id
+WHERE a.appointment_date = ?
+ORDER BY a.start_time ASC;
+
+getAppointmentsForPatient:
+SELECT a.*, p.full_name AS patient_name, p.file_number AS patient_file_number, COALESCE(s.name_ar, '') AS service_name_ar, COALESCE(s.name_en, '') AS service_name_en
+FROM Appointments a
+INNER JOIN Patients p ON p.id = a.patient_id
+LEFT JOIN Services s ON s.id = a.service_id
+WHERE a.patient_id = ?
+ORDER BY a.appointment_date DESC, a.start_time DESC;
+
+getActiveAppointmentsOnDate:
+SELECT * FROM Appointments
+WHERE appointment_date = ? AND status != 'CANCELLED' AND id != ?;
+
+getAppointmentById:
+SELECT * FROM Appointments WHERE id = ?;
+
+-- Visits
+insertVisit:
+INSERT INTO Visits(id, patient_id, appointment_id, visit_date_time, reason, chief_complaint, examination, diagnosis, treatment_plan, medical_procedure, treated_teeth, doctor_notes, services_summary, total_cost_syp, paid_amount_syp, remaining_amount_syp, next_review_date, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+getVisitsForPatient:
+SELECT * FROM Visits WHERE patient_id = ? ORDER BY created_at DESC;
+
+getAllVisits:
+SELECT * FROM Visits ORDER BY created_at DESC;
+
+countAllVisits:
+SELECT COUNT(*) FROM Visits;
+
+-- DentalChart & Treatments
+upsertDentalChart:
+INSERT INTO DentalChart(id, patient_id, fdi_tooth_number, is_deciduous, condition, notes, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(patient_id, fdi_tooth_number) DO UPDATE SET
+    condition = excluded.condition,
+    notes = excluded.notes,
+    updated_at = excluded.updated_at;
+
+getDentalChartForPatient:
+SELECT * FROM DentalChart WHERE patient_id = ? ORDER BY fdi_tooth_number ASC;
+
+insertTreatment:
+INSERT INTO Treatments(id, patient_id, visit_id, fdi_tooth_number, condition, procedure_name, cost_syp, cost_usd, notes, treated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+getTreatmentsForPatient:
+SELECT * FROM Treatments WHERE patient_id = ? ORDER BY treated_at DESC;
+
+getTreatmentsForTooth:
+SELECT * FROM Treatments WHERE patient_id = ? AND fdi_tooth_number = ? ORDER BY treated_at DESC;
+
+-- Invoices & Items
+insertInvoice:
+INSERT INTO Invoices(id, invoice_number, patient_id, visit_id, currency, exchange_rate_syp_per_usd, subtotal_amount, discount_amount, total_amount, paid_amount, remaining_amount, issued_at, notes)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateInvoicePaymentTotals:
+UPDATE Invoices SET paid_amount = ?, remaining_amount = ? WHERE id = ?;
+
+insertInvoiceItem:
+INSERT INTO InvoiceItems(id, invoice_id, service_id, service_name_ar, service_name_en, quantity, unit_price, total_price, custom_override_applied)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+getInvoiceById:
+SELECT i.*, p.full_name AS patient_name
+FROM Invoices i
+INNER JOIN Patients p ON p.id = i.patient_id
+WHERE i.id = ?;
+
+getInvoicesForPatient:
+SELECT i.*, p.full_name AS patient_name
+FROM Invoices i
+INNER JOIN Patients p ON p.id = i.patient_id
+WHERE i.patient_id = ?
+ORDER BY i.issued_at DESC;
+
+getAllInvoices:
+SELECT i.*, p.full_name AS patient_name
+FROM Invoices i
+INNER JOIN Patients p ON p.id = i.patient_id
+ORDER BY i.issued_at DESC;
+
+getInvoiceItems:
+SELECT * FROM InvoiceItems WHERE invoice_id = ?;
+
+countInvoices:
+SELECT COUNT(*) FROM Invoices;
+
+-- Payments
+insertPayment:
+INSERT INTO Payments(id, receipt_number, invoice_id, patient_id, amount, currency, exchange_rate_syp_per_usd, amount_in_syp, payment_method, paid_at, notes)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+getPaymentsForInvoice:
+SELECT * FROM Payments WHERE invoice_id = ? ORDER BY paid_at DESC;
+
+getPaymentsForPatient:
+SELECT * FROM Payments WHERE patient_id = ? ORDER BY paid_at DESC;
+
+getPaymentsInRange:
+SELECT * FROM Payments WHERE paid_at >= ? AND paid_at <= ? ORDER BY paid_at DESC;
+
+countPayments:
+SELECT COUNT(*) FROM Payments;
+
+-- Expenses
+insertExpense:
+INSERT INTO Expenses(id, category, description, amount, currency, exchange_rate_syp_per_usd, amount_in_syp, spent_at, notes)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+getExpensesInRange:
+SELECT * FROM Expenses WHERE spent_at >= ? AND spent_at <= ? ORDER BY spent_at DESC;
+
+getAllExpenses:
+SELECT * FROM Expenses ORDER BY spent_at DESC;
+
+-- CashTransactions
+insertCashTransaction:
+INSERT INTO CashTransactions(id, type, reference_id, description, amount_in_syp, amount_in_usd, currency, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+getAllCashTransactions:
+SELECT * FROM CashTransactions ORDER BY created_at DESC;
+
+getCashTransactionsInRange:
+SELECT * FROM CashTransactions WHERE created_at >= ? AND created_at <= ? ORDER BY created_at DESC;
+
+-- Users
+insertUser:
+INSERT INTO Users(id, username, display_name_ar, display_name_en, role, pin_hash, pin_salt, is_active, can_secretary_view_financials, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateUserPin:
+UPDATE Users SET pin_hash = ?, pin_salt = ? WHERE id = ?;
+
+updateSecretaryFinancialPermission:
+UPDATE Users SET can_secretary_view_financials = ? WHERE role = 'SECRETARY';
+
+getAllUsers:
+SELECT * FROM Users ORDER BY role ASC;
+
+getUserById:
+SELECT * FROM Users WHERE id = ?;
+
+-- Notifications
+insertNotification:
+INSERT INTO Notifications(id, title_ar, title_en, message_ar, message_en, trigger_at, is_read, related_appointment_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+getUnreadNotifications:
+SELECT * FROM Notifications WHERE is_read = 0 ORDER BY trigger_at ASC;
+
+markNotificationRead:
+UPDATE Notifications SET is_read = 1 WHERE id = ?;
+
+-- AuditLogs
+insertAuditLog:
+INSERT INTO AuditLogs(id, user_id, username, action, entity_type, entity_id, details, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+getRecentAuditLogs:
+SELECT * FROM AuditLogs ORDER BY created_at DESC LIMIT ?;
+
+-- Attachments
+insertAttachment:
+INSERT INTO Attachments(id, patient_id, visit_id, fdi_tooth_number, title, file_path, mime_type, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+getAttachmentsForPatient:
+SELECT * FROM Attachments WHERE patient_id = ? ORDER BY created_at DESC;
+
+getAttachmentsForTooth:
+SELECT * FROM Attachments WHERE patient_id = ? AND fdi_tooth_number = ? ORDER BY created_at DESC;
+
+deleteAttachment:
+DELETE FROM Attachments WHERE id = ?;
+
+-- Settings
+upsertSetting:
+INSERT OR REPLACE INTO Settings(setting_key, setting_value, updated_at)
+VALUES (?, ?, ?);
+
+getAllSettings:
+SELECT * FROM Settings;
+
+getSetting:
+SELECT setting_value FROM Settings WHERE setting_key = ?;

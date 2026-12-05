@@ -1,0 +1,6 @@
+{
+  "name": "DR. MAYSAM – Dental Clinic Desktop Software",
+  "description": "Native Windows Desktop Dental Clinic Management System (Kotlin + Compose Multiplatform Desktop + SQLDelight/SQLite) for Dr. Maysam Maher Haj Hamdo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
