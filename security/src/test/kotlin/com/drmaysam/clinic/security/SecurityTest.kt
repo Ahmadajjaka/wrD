@@ -37,14 +37,29 @@ class SecurityTest {
     }
 
     @Test
-    fun `rbac enforces doctor vs secretary boundaries`() {
-        val doctor = UserAccount("1", "dr", "د. ميسم", "Dr. Maysam", UserRole.ADMIN, "h", "s", true, true, 0L)
+    fun `rbac enforces doctor vs secretary and multi-role custom permissions boundaries`() {
+        val doctor = UserAccount("1", "dr.maysam", "د. ميسم", "Dr. Maysam", UserRole.ADMIN, "h", "s", true, true, 0L)
         val secretary = UserAccount("2", "sec", "السكرتيرة", "Secretary", UserRole.SECRETARY, "h", "s", true, false, 0L)
+        val assistant = UserAccount("3", "asst", "طبيب مساعد", "Assistant", UserRole.ASSISTANT_DOCTOR, "h", "s", true, false, 0L)
+        val nurseCustom = UserAccount(
+            "4", "nurse", "الممرضة", "Nurse", UserRole.NURSE, "h", "s", true, false, 0L,
+            customPermissions = setOf(Permission.MANAGE_PATIENTS, Permission.MANAGE_APPOINTMENTS, Permission.RECORD_ATTENDANCE)
+        )
+
+        assertTrue(PinHasher.validateSecretFormat("Maysam@2026"))
+        assertFalse(PinHasher.validateSecretFormat("123"))
 
         assertTrue(AccessControl.hasPermission(doctor, Permission.VIEW_SENSITIVE_REPORTS))
+        assertTrue(AccessControl.hasPermission(doctor, Permission.MANAGE_USERS))
         assertTrue(AccessControl.hasPermission(secretary, Permission.MANAGE_PATIENTS))
         assertTrue(AccessControl.hasPermission(secretary, Permission.MANAGE_APPOINTMENTS))
         assertFalse(AccessControl.hasPermission(secretary, Permission.VIEW_SENSITIVE_REPORTS))
         assertFalse(AccessControl.hasPermission(secretary, Permission.MANAGE_BACKUPS))
+
+        assertTrue(AccessControl.hasPermission(assistant, Permission.EDIT_DENTAL_CHART))
+        assertFalse(AccessControl.hasPermission(assistant, Permission.MANAGE_USERS))
+
+        assertTrue(AccessControl.hasPermission(nurseCustom, Permission.RECORD_ATTENDANCE))
+        assertFalse(AccessControl.hasPermission(nurseCustom, Permission.EDIT_DENTAL_CHART))
     }
 }

@@ -194,7 +194,8 @@ data class UserAccount(
     val pinSalt: String,
     val isActive: Boolean,
     val canSecretaryViewFinancials: Boolean,
-    val createdAt: Long
+    val createdAt: Long,
+    val customPermissions: Set<Permission> = emptySet()
 )
 
 data class ClinicNotification(
@@ -241,7 +242,8 @@ data class ClinicSettings(
     val consultationFeeSyp: Double = 75000.0,
     val autoLockMinutes: Int = 10,
     val backupDirectory: String = "",
-    val secretaryCanViewSensitiveReports: Boolean = false
+    val secretaryCanViewSensitiveReports: Boolean = false,
+    val startupSoundMuted: Boolean = false
 )
 
 data class DashboardMetrics(

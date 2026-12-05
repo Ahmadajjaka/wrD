@@ -13,7 +13,9 @@ import com.drmaysam.clinic.core.CurrencyCode
 import com.drmaysam.clinic.core.ExpenseCategory
 import com.drmaysam.clinic.core.Gender
 import com.drmaysam.clinic.core.PaymentMethod
+import com.drmaysam.clinic.core.Permission
 import com.drmaysam.clinic.core.ToothCondition
+import com.drmaysam.clinic.core.UserRole
 import com.drmaysam.clinic.database.AuditRepository
 import com.drmaysam.clinic.database.DatabaseFactory
 import com.drmaysam.clinic.database.UserRepository
@@ -48,10 +50,42 @@ class ClinicAcceptanceSuiteTest {
             var (db, driver) = DatabaseFactory.openDatabase(dbFile)
             var audit = AuditRepository(db)
             var userRepo = UserRepository(db, audit)
-            userRepo.setupInitialPins("1234", "5678")
+            userRepo.setupInitialAdmin(
+                adminUsername = "dr.maysam",
+                adminDisplayNameAr = "د. ميسم ماهر حج حمدو",
+                adminDisplayNameEn = "Dr. Maysam Haj Hamdo",
+                adminSecret = "Maysam@2026",
+                secretaryUsername = "secretary",
+                secretarySecret = "Sec#5678"
+            )
 
-            val admin = userRepo.authenticateByPin("user-admin-drmaysam", "1234")
-            val secretary = userRepo.authenticateByPin("user-secretary-default", "5678")
+            val admin = userRepo.authenticateByUsernameAndSecret("dr.maysam", "Maysam@2026")
+            val secretary = userRepo.authenticateByUsernameAndSecret("secretary", "Sec#5678")
+
+            // Staff creation, custom permissions update, and disabled-account enforcement
+            val assistant = userRepo.createEmployee(
+                actor = admin,
+                username = "dr.sara",
+                displayNameAr = "د. سارة المساعدة",
+                displayNameEn = "Dr. Sara Assistant",
+                role = UserRole.ASSISTANT_DOCTOR,
+                secret = "Sara@2026"
+            )
+            val authedAssistant = userRepo.authenticateByUsernameAndSecret("dr.sara", "Sara@2026")
+            assertEquals(assistant.id, authedAssistant.id)
+
+            userRepo.updateEmployee(
+                actor = admin,
+                userId = assistant.id,
+                displayNameAr = "د. سارة المساعدة",
+                displayNameEn = "Dr. Sara Assistant",
+                role = UserRole.ASSISTANT_DOCTOR,
+                isActive = false,
+                customPermissions = setOf(Permission.MANAGE_PATIENTS)
+            )
+            assertFailsWith<ClinicException.UnauthorizedError> {
+                userRepo.authenticateByUsernameAndSecret("dr.sara", "Sara$2026")
+            }
 
             var patientRepo = PatientRepository(db, crypto, audit, attachmentsDir)
             val patient = patientRepo.addPatient(

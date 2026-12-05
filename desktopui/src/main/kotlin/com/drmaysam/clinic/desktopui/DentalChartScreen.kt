@@ -33,8 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -234,11 +232,15 @@ fun DentalChartScreen(store: ClinicDesktopStore) {
             ) {
                 Text(
                     text = if (selectedTeeth.isEmpty()) {
-                        if (isAr) "اضغط على سن أو عدة أسنان في المخطط لتحديدها" else "Click one or more teeth on the chart"
+                        if (isAr) "اضغطي على سن أو عدة أسنان في المخطط التشريحي لتحديدها" else "Click one or more teeth on the anatomical chart"
                     } else {
-                        if (isAr) "الأسنان المحددة: ${selectedTeeth.sorted().joinToString(", ")}" else "Selected Teeth: ${selectedTeeth.sorted().joinToString(", ")}"
+                        val labels = selectedTeeth.sorted().joinToString(" • ") { fdi ->
+                            if (isAr) FdiToothCatalog.toothLabelAr(fdi) else FdiToothCatalog.toothLabelEn(fdi)
+                        }
+                        if (isAr) "الأسنان المحددة: $labels" else "Selected: $labels"
                     },
                     fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
                     color = ClinicColors.ChampagneGoldDark
                 )
 
@@ -337,55 +339,52 @@ private fun FdiInteractiveToothCell(
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = modifier.height(78.dp).clickable(onClick = onClick),
-        shape = RoundedCornerShape(8.dp),
-        color = if (isSelected) ClinicColors.ChampagneGoldSoft else ClinicColors.PearlWhite,
+        modifier = modifier.height(94.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(10.dp),
+        color = when {
+            isSelected -> ClinicColors.ChampagneGoldSoft
+            condition != ToothCondition.HEALTHY -> Color(condition.colorHex).copy(alpha = 0.08f)
+            else -> ClinicColors.PearlWhite
+        },
         border = BorderStroke(
             width = if (isSelected) 2.dp else 1.dp,
-            color = if (isSelected) ClinicColors.ChampagneGold else ClinicColors.BorderHairline
+            color = when {
+                isSelected -> ClinicColors.ChampagneGold
+                condition != ToothCondition.HEALTHY -> Color(condition.colorHex).copy(alpha = 0.45f)
+                else -> ClinicColors.BorderHairline
+            }
         )
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(4.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 3.dp, vertical = 5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             if (!isUpper) {
-                Text(fdi.toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ClinicColors.DeepCharcoal)
+                Text(
+                    text = fdi.toString(),
+                    fontSize = 11.sp,
+                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                    color = if (isSelected) ClinicColors.ChampagneGoldDark else ClinicColors.DeepCharcoal
+                )
             }
-            Canvas(modifier = Modifier.size(28.dp, 38.dp)) {
-                val w = size.width
-                val h = size.height
-                val path = if (isUpper) {
-                    Path().apply {
-                        moveTo(w * 0.25f, h * 0.08f)
-                        lineTo(w * 0.44f, h * 0.44f)
-                        lineTo(w * 0.56f, h * 0.44f)
-                        lineTo(w * 0.75f, h * 0.08f)
-                        lineTo(w * 0.88f, h * 0.56f)
-                        quadraticTo(w * 0.85f, h * 0.94f, w * 0.50f, h * 0.92f)
-                        quadraticTo(w * 0.15f, h * 0.94f, w * 0.12f, h * 0.56f)
-                        close()
-                    }
-                } else {
-                    Path().apply {
-                        moveTo(w * 0.15f, h * 0.10f)
-                        quadraticTo(w * 0.50f, h * 0.04f, w * 0.85f, h * 0.10f)
-                        lineTo(w * 0.88f, h * 0.44f)
-                        lineTo(w * 0.75f, h * 0.92f)
-                        lineTo(w * 0.56f, h * 0.56f)
-                        lineTo(w * 0.44f, h * 0.56f)
-                        lineTo(w * 0.25f, h * 0.92f)
-                        lineTo(w * 0.12f, h * 0.44f)
-                        close()
-                    }
+            Canvas(modifier = Modifier.size(34.dp, 56.dp)) {
+                with(AnatomicalToothGeometry) {
+                    drawClinicalTooth(
+                        fdi = fdi,
+                        isUpper = isUpper,
+                        condition = condition,
+                        isSelected = isSelected
+                    )
                 }
-                val fillColor = if (condition == ToothCondition.HEALTHY) ClinicColors.PureCream else Color(condition.colorHex)
-                drawPath(path = path, color = fillColor)
-                drawPath(path = path, color = ClinicColors.ChampagneGoldDark, style = Stroke(width = 1.6f))
             }
             if (isUpper) {
-                Text(fdi.toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ClinicColors.DeepCharcoal)
+                Text(
+                    text = fdi.toString(),
+                    fontSize = 11.sp,
+                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                    color = if (isSelected) ClinicColors.ChampagneGoldDark else ClinicColors.DeepCharcoal
+                )
             }
         }
     }

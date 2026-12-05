@@ -3,6 +3,8 @@ package com.drmaysam.clinic.desktopui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import com.drmaysam.clinic.core.ClinicStrings
+import com.drmaysam.clinic.core.AppLanguage
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -13,22 +15,48 @@ class DesktopUiTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun `first run pin setup screen renders branding and setup inputs`() {
+    fun `first run manager setup screen renders branding, username, and submit button`() {
         val tempDir = Files.createTempDirectory("ui_test_").toFile()
         val store = ClinicDesktopStore(
             dbFile = File(tempDir, "ui_clinic.db"),
             attachmentsDir = File(tempDir, "att"),
-            masterKeyFile = File(tempDir, "master.key")
+            masterKeyFile = File(tempDir, "master.key"),
+            initializeAsync = false
         )
         store.showSplash = false
+        val s = ClinicStrings(AppLanguage.AR)
 
         try {
             composeRule.setContent {
                 DrMaysamDesktopApp(store)
             }
             composeRule.onNodeWithText("DR. MAYSAM").assertIsDisplayed()
-            composeRule.onNodeWithText("تهيئة رموز الدخول لأول مرة").assertIsDisplayed()
-            composeRule.onNodeWithText("حفظ الرموز والبدء").assertIsDisplayed()
+            composeRule.onNodeWithText(s.firstRunSetupTitle).assertIsDisplayed()
+            composeRule.onNodeWithText(s.usernameLabel).assertIsDisplayed()
+            composeRule.onNodeWithText(s.savePinsAndStart).assertIsDisplayed()
+        } finally {
+            store.close()
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `splash screen renders mute control and reveals skip button after two seconds`() {
+        val tempDir = Files.createTempDirectory("ui_splash_").toFile()
+        val store = ClinicDesktopStore(
+            dbFile = File(tempDir, "splash_clinic.db"),
+            attachmentsDir = File(tempDir, "att"),
+            masterKeyFile = File(tempDir, "master.key"),
+            initializeAsync = false
+        )
+
+        try {
+            composeRule.setContent {
+                DrMaysamDesktopApp(store)
+            }
+            composeRule.onNodeWithText("كتم الصوت").assertIsDisplayed()
+            composeRule.mainClock.advanceTimeBy(2300)
+            composeRule.onNodeWithText("تخطي").assertIsDisplayed()
         } finally {
             store.close()
             tempDir.deleteRecursively()

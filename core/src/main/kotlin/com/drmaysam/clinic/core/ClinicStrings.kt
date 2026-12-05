@@ -5,7 +5,7 @@ class ClinicStrings(val lang: AppLanguage) {
 
     val clinicBrand get() = "DR. MAYSAM"
     val doctorTitle get() = t("د. ميسم ماهر حج حمدو", "Dr. Maysam Maher Haj Hamdo")
-    val systemSubtitle get() = t("نظام إدارة عيادة الأسنان الاحترافي", "Professional Dental Clinic Management System")
+    val systemSubtitle get() = t("إدارة عيادة طب الأسنان", "DENTAL CLINIC MANAGEMENT")
 
     // Navigation
     val navDashboard get() = t("لوحة التحكم", "Dashboard")
@@ -17,22 +17,24 @@ class ClinicStrings(val lang: AppLanguage) {
     val navAccounting get() = t("المحاسبة والصندوق", "Accounting & Cash")
     val navReports get() = t("التقارير المالية", "Reports")
     val navBackup get() = t("النسخ الاحتياطي", "Backup & Restore")
-    val navSettings get() = t("الإعدادات والصلاحيات", "Settings & Users")
+    val navSettings get() = t("الإعدادات والموظفون", "Settings & Staff")
     val searchPlaceholder get() = t("بحث بالاسم أو الهاتف أو رقم الملف...", "Search by name, phone, or file #...")
 
-    // Auth / PIN
-    val selectAccount get() = t("اختر الحساب", "Select Account")
-    val enterPin get() = t("أدخل رمز PIN", "Enter PIN Code")
-    val unlock get() = t("دخول آمن", "Secure Unlock")
-    val lockApp get() = t("قفل البرنامج", "Lock App")
-    val firstRunSetupTitle get() = t("تهيئة رموز الدخول لأول مرة", "First-Run PIN Setup")
+    // Auth / Login
+    val selectAccount get() = t("اختر الحساب أو اكتب اسم المستخدم", "Select Account or Enter Username")
+    val usernameLabel get() = t("اسم المستخدم", "Username")
+    val secretPasswordLabel get() = t("الرقم السري / كلمة المرور", "Secret Password")
+    val enterPin get() = t("أدخل الرقم السري", "Enter Secret Code")
+    val unlock get() = t("تسجيل الدخول", "Sign In")
+    val lockApp get() = t("قفل البرنامج", "Lock Session")
+    val firstRunSetupTitle get() = t("تهيئة حساب المديرة للعيادة", "Manager Account First-Run Setup")
     val firstRunSetupDesc get() = t(
-        "قم بتعيين رمز PIN لحساب الطبيبة وحساب السكرتيرة للبدء بالعمل الآمن محلياً.",
-        "Set local PIN codes for the Doctor (Admin) and Secretary accounts to start securely."
+        "أنشئي اسم المستخدم والرقم السري الخاص بمديرة العيادة للعمل الآمن محلياً، ويمكنك إضافة الموظفين من الإعدادات في أي وقت.",
+        "Configure the Clinic Director username and secret password for local authentication. Employees can be added anytime in Settings."
     )
-    val adminPinLabel get() = t("رمز PIN الطبيبة (4-8 أرقام)", "Doctor Admin PIN (4-8 digits)")
-    val secretaryPinLabel get() = t("رمز PIN السكرتيرة (4-8 أرقام)", "Secretary PIN (4-8 digits)")
-    val savePinsAndStart get() = t("حفظ الرموز والبدء", "Save PINs & Launch")
+    val adminPinLabel get() = t("الرقم السري للمديرة (4 أحرف/أرقام فأكثر)", "Manager Secret (4+ chars)")
+    val secretaryPinLabel get() = t("الرقم السري للموظفة الأولى (اختياري)", "Initial Staff Secret (Optional)")
+    val savePinsAndStart get() = t("حفظ الحساب والدخول للعيادة", "Save & Open Clinic")
 
     // Dashboard KPIs
     val totalPatients get() = t("إجمالي المرضى", "Total Patients")

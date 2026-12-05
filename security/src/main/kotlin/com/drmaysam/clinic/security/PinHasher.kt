@@ -17,6 +17,9 @@ object PinHasher {
     fun validatePinFormat(pin: String): Boolean =
         pin.length in 4..8 && pin.all { it.isDigit() }
 
+    fun validateSecretFormat(secret: String): Boolean =
+        secret.length in 4..64 && secret.none { it.isISOControl() }
+
     fun hashPin(pin: String): HashedPin {
         val salt = ByteArray(16)
         secureRandom.nextBytes(salt)

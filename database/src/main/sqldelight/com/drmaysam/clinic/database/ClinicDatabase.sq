@@ -217,6 +217,7 @@ CREATE TABLE IF NOT EXISTS Users (
     pin_salt TEXT NOT NULL,
     is_active INTEGER NOT NULL DEFAULT 1,
     can_secretary_view_financials INTEGER NOT NULL DEFAULT 0,
+    custom_permissions TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL
 );
 
@@ -502,20 +503,34 @@ SELECT * FROM CashTransactions WHERE created_at >= ? AND created_at <= ? ORDER B
 
 -- Users
 insertUser:
-INSERT INTO Users(id, username, display_name_ar, display_name_en, role, pin_hash, pin_salt, is_active, can_secretary_view_financials, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO Users(id, username, display_name_ar, display_name_en, role, pin_hash, pin_salt, is_active, can_secretary_view_financials, custom_permissions, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateUserPin:
 UPDATE Users SET pin_hash = ?, pin_salt = ? WHERE id = ?;
+
+updateUserCredentials:
+UPDATE Users SET username = ?, display_name_ar = ?, display_name_en = ?, pin_hash = ?, pin_salt = ? WHERE id = ?;
+
+updateUserProfileAndPermissions:
+UPDATE Users
+SET display_name_ar = ?, display_name_en = ?, role = ?, is_active = ?, custom_permissions = ?
+WHERE id = ?;
+
+setUserActiveStatus:
+UPDATE Users SET is_active = ? WHERE id = ?;
 
 updateSecretaryFinancialPermission:
 UPDATE Users SET can_secretary_view_financials = ? WHERE role = 'SECRETARY';
 
 getAllUsers:
-SELECT * FROM Users ORDER BY role ASC;
+SELECT * FROM Users ORDER BY CASE WHEN role = 'ADMIN' THEN 0 ELSE 1 END, created_at ASC;
 
 getUserById:
 SELECT * FROM Users WHERE id = ?;
+
+getUserByUsername:
+SELECT * FROM Users WHERE LOWER(username) = LOWER(?);
 
 -- Notifications
 insertNotification:

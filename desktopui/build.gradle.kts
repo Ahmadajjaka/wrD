@@ -112,13 +112,137 @@ val generateWindowsIcon by tasks.registering {
     }
 }
 
+val generatedResourcesDir = layout.buildDirectory.dir("generated/resources")
+val generatedStartupWavFile = layout.buildDirectory.file("generated/resources/audio/startup_chime.wav")
+
+val generateStartupAudio by tasks.registering {
+    outputs.file(generatedStartupWavFile)
+    doLast {
+        val outFile = generatedStartupWavFile.get().asFile
+        outFile.parentFile.mkdirs()
+
+        val sampleRate = 44100
+        val channels = 2
+        val durationSec = 4.2
+        val totalFrames = (sampleRate * durationSec).toInt()
+        val dataBytes = totalFrames * channels * 2
+
+        fun smoothStep(edge0: Double, edge1: Double, x: Double): Double {
+            val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0.0, 1.0)
+            return t * t * (3.0 - 2.0 * t)
+        }
+
+        fun pianoTone(t: Double, start: Double, freq: Double, amp: Double, decay: Double): Double {
+            val dt = t - start
+            if (dt <= 0.0) return 0.0
+            val attack = smoothStep(0.0, 0.018, dt)
+            val env = attack * kotlin.math.exp(-dt * decay)
+            return amp * env * (
+                0.72 * kotlin.math.sin(2.0 * kotlin.math.PI * freq * dt) +
+                    0.22 * kotlin.math.sin(2.0 * kotlin.math.PI * (freq * 2.0) * dt) * kotlin.math.exp(-dt * 1.4) +
+                    0.06 * kotlin.math.sin(2.0 * kotlin.math.PI * (freq * 3.0) * dt) * kotlin.math.exp(-dt * 2.8)
+                )
+        }
+
+        fun crystalChime(t: Double, start: Double, freq: Double, amp: Double): Double {
+            val dt = t - start
+            if (dt <= 0.0) return 0.0
+            val attack = smoothStep(0.0, 0.008, dt)
+            val env = attack * kotlin.math.exp(-dt * 2.3)
+            return amp * env * (
+                0.78 * kotlin.math.sin(2.0 * kotlin.math.PI * freq * dt) +
+                    0.16 * kotlin.math.sin(2.0 * kotlin.math.PI * (freq * 2.002) * dt) +
+                    0.06 * kotlin.math.sin(2.0 * kotlin.math.PI * (freq * 3.01) * dt) * kotlin.math.exp(-dt * 3.5)
+                )
+        }
+
+        DataOutputStream(FileOutputStream(outFile).buffered()).use { dos ->
+            fun writeShortLE(v: Int) {
+                dos.writeByte(v and 0xFF)
+                dos.writeByte((v ushr 8) and 0xFF)
+            }
+            fun writeIntLE(v: Int) {
+                dos.writeByte(v and 0xFF)
+                dos.writeByte((v ushr 8) and 0xFF)
+                dos.writeByte((v ushr 16) and 0xFF)
+                dos.writeByte((v ushr 24) and 0xFF)
+            }
+
+            // Standard RIFF/WAVE header (PCM 16-bit Stereo 44100 Hz)
+            dos.writeBytes("RIFF")
+            writeIntLE(36 + dataBytes)
+            dos.writeBytes("WAVE")
+            dos.writeBytes("fmt ")
+            writeIntLE(16)
+            writeShortLE(1) // PCM
+            writeShortLE(channels)
+            writeIntLE(sampleRate)
+            writeIntLE(sampleRate * channels * 2)
+            writeShortLE(channels * 2)
+            writeShortLE(16)
+            dos.writeBytes("data")
+            writeIntLE(dataBytes)
+
+            for (i in 0 until totalFrames) {
+                val t = i.toDouble() / sampleRate
+                val masterFadeIn = smoothStep(0.0, 0.25, t)
+                val masterFadeOut = 1.0 - smoothStep(3.75, 4.18, t)
+                val masterEnv = masterFadeIn * masterFadeOut
+
+                // 1. Soft cinematic ambient opening (Dmaj9 warm pad)
+                val padEnv = smoothStep(0.02, 0.85, t) * (1.0 - smoothStep(2.2, 4.0, t))
+                val padL = padEnv * (
+                    0.18 * kotlin.math.sin(2.0 * kotlin.math.PI * 146.83 * t) +
+                        0.13 * kotlin.math.sin(2.0 * kotlin.math.PI * 220.00 * t) +
+                        0.09 * kotlin.math.sin(2.0 * kotlin.math.PI * 369.99 * t)
+                    )
+                val padR = padEnv * (
+                    0.18 * kotlin.math.sin(2.0 * kotlin.math.PI * 147.18 * t) +
+                        0.13 * kotlin.math.sin(2.0 * kotlin.math.PI * 220.35 * t) +
+                        0.09 * kotlin.math.sin(2.0 * kotlin.math.PI * 370.40 * t)
+                    )
+
+                // 2. Delicate crystal chime when tooth silhouette completes (~1.35s)
+                val chimeA = crystalChime(t, 1.32, 659.25, 0.14) +
+                    crystalChime(t, 1.40, 880.00, 0.15) +
+                    crystalChime(t, 1.50, 1174.66, 0.13)
+
+                // 3. Warm felt piano motif as "DR. MAYSAM" reveals (~2.20s)
+                val piano = pianoTone(t, 2.15, 369.99, 0.20, 1.35) +
+                    pianoTone(t, 2.38, 440.00, 0.22, 1.25) +
+                    pianoTone(t, 2.64, 587.33, 0.25, 1.05)
+
+                // 4. Gentle finishing shimmer (~3.15s)
+                val shimmer = crystalChime(t, 3.12, 739.99, 0.10) +
+                    crystalChime(t, 3.22, 1174.66, 0.09)
+
+                val mixL = kotlin.math.tanh((padL + chimeA * 0.92 + piano * 1.04 + shimmer * 0.90) * 0.85) * 0.55 * masterEnv
+                val mixR = kotlin.math.tanh((padR + chimeA * 1.05 + piano * 0.96 + shimmer * 1.08) * 0.85) * 0.55 * masterEnv
+
+                val pcmL = (mixL * 32767.0).toInt().coerceIn(-32768, 32767)
+                val pcmR = (mixR * 32767.0).toInt().coerceIn(-32768, 32767)
+                writeShortLE(pcmL)
+                writeShortLE(pcmR)
+            }
+        }
+    }
+}
+
+sourceSets.named("main") {
+    resources.srcDir(generatedResourcesDir)
+}
+
+tasks.named("processResources") {
+    dependsOn(generateStartupAudio)
+}
+
 tasks.matching {
     it.name.startsWith("package") ||
         it.name.contains("Distributable", ignoreCase = true) ||
         it.name.contains("AppResources", ignoreCase = true) ||
         it.name == "run"
 }.configureEach {
-    dependsOn(generateWindowsIcon)
+    dependsOn(generateWindowsIcon, generateStartupAudio)
 }
 
 compose.desktop {

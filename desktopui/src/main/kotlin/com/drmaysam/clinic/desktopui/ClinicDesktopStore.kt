@@ -79,10 +79,11 @@ enum class CalendarViewMode {
 class ClinicDesktopStore(
     private val dbFile: File = DatabaseFactory.defaultDatabaseFile(),
     private val attachmentsDir: File = DatabaseFactory.defaultAttachmentsDir(),
-    private val masterKeyFile: File = DatabaseFactory.defaultMasterKeyFile()
+    private val masterKeyFile: File = DatabaseFactory.defaultMasterKeyFile(),
+    initializeAsync: Boolean = false
 ) {
-    private var driver: JdbcSqliteDriver
-    private var db: ClinicDatabase
+    private lateinit var driver: JdbcSqliteDriver
+    private lateinit var db: ClinicDatabase
     private val crypto = AesCryptoManager(masterKeyFile)
 
     lateinit var auditRepo: AuditRepository
@@ -100,6 +101,9 @@ class ClinicDesktopStore(
     val exportService = ClinicExportService()
 
     // Observable Compose UI State
+    var isDatabaseReady by mutableStateOf(false)
+    var startupInitError by mutableStateOf<String?>(null)
+    var hasCompletedSplashThisLaunch by mutableStateOf(false)
     var showSplash by mutableStateOf(true)
     var currentUser by mutableStateOf<UserAccount?>(null)
     var needsFirstRunPins by mutableStateOf(false)
@@ -145,11 +149,29 @@ class ClinicDesktopStore(
     var lastActivityMillis by mutableStateOf(ClinicFormatter.nowMillis())
 
     init {
+        if (initializeAsync) {
+            Thread({
+                runCatching {
+                    bootstrapDatabaseSync()
+                }.onFailure { err ->
+                    startupInitError = err.message ?: "Database initialization error"
+                }
+            }, "dr-maysam-db-init").apply {
+                isDaemon = true
+                start()
+            }
+        } else {
+            bootstrapDatabaseSync()
+        }
+    }
+
+    private fun bootstrapDatabaseSync() {
         val pair = DatabaseFactory.openDatabase(dbFile)
         db = pair.first
         driver = pair.second
         wireRepositories()
         refreshAuthBootstrap()
+        isDatabaseReady = true
     }
 
     private fun wireRepositories() {
@@ -185,6 +207,20 @@ class ClinicDesktopStore(
         needsFirstRunPins = userRepo.needsFirstRunPinSetup()
     }
 
+    fun completeSplash() {
+        hasCompletedSplashThisLaunch = true
+        showSplash = false
+    }
+
+    fun toggleStartupSoundMuted(): Boolean {
+        val next = !settings.startupSoundMuted
+        settings = settings.copy(startupSoundMuted = next)
+        if (isDatabaseReady) {
+            runCatching { settingsRepo.updateStartupSoundMutedOnly(next) }
+        }
+        return next
+    }
+
     fun recordUserActivity() {
         lastActivityMillis = ClinicFormatter.nowMillis()
     }
@@ -203,6 +239,34 @@ class ClinicDesktopStore(
         toastMessage = null
     }
 
+    fun setupInitialAdmin(
+        adminUsername: String,
+        adminDisplayNameAr: String,
+        adminDisplayNameEn: String,
+        adminSecret: String,
+        secretaryUsername: String? = null,
+        secretarySecret: String? = null
+    ) {
+        handleResult(
+            runClinicCatching("فشل تهيئة حساب المديرة") {
+                userRepo.setupInitialAdmin(
+                    adminUsername = adminUsername,
+                    adminDisplayNameAr = adminDisplayNameAr,
+                    adminDisplayNameEn = adminDisplayNameEn,
+                    adminSecret = adminSecret,
+                    secretaryUsername = secretaryUsername,
+                    secretarySecret = secretarySecret
+                )
+                refreshAuthBootstrap()
+                val admin = usersList.first { it.role.name == "ADMIN" }
+                currentUser = admin
+                recordUserActivity()
+                refreshAllData()
+            },
+            successMsgAr = "تم تهيئة حساب المديرة بنجاح وفتح النظام"
+        )
+    }
+
     fun setupInitialPins(adminPin: String, secretaryPin: String) {
         handleResult(
             runClinicCatching("فشل إعداد رموز الدخول") {
@@ -217,6 +281,18 @@ class ClinicDesktopStore(
         )
     }
 
+    fun loginWithUsernameAndSecret(username: String, secret: String) {
+        handleResult(
+            runClinicCatching("فشل التحقق من بيانات الدخول") {
+                val user = userRepo.authenticateByUsernameAndSecret(username, secret)
+                currentUser = user
+                currentScreen = DesktopScreen.DASHBOARD
+                recordUserActivity()
+                refreshAllData()
+            }
+        )
+    }
+
     fun loginWithPin(userId: String, pin: String) {
         handleResult(
             runClinicCatching("فشل التحقق من رمز الدخول") {
@@ -227,6 +303,54 @@ class ClinicDesktopStore(
                 refreshAllData()
             }
         )
+    }
+
+    fun createEmployee(
+        username: String,
+        displayNameAr: String,
+        displayNameEn: String,
+        role: com.drmaysam.clinic.core.UserRole,
+        secret: String,
+        customPermissions: Set<Permission>
+    ): Boolean {
+        val res = runClinicCatching("فشل إضافة الموظف") {
+            userRepo.createEmployee(
+                actor = currentUser,
+                username = username,
+                displayNameAr = displayNameAr,
+                displayNameEn = displayNameEn,
+                role = role,
+                secret = secret,
+                customPermissions = customPermissions
+            )
+            refreshAllData()
+        }
+        handleResult(res, successMsgAr = "تمت إضافة الموظف وصلاحياته بنجاح")
+        return res is ClinicResult.Success
+    }
+
+    fun updateEmployee(
+        userId: String,
+        displayNameAr: String,
+        displayNameEn: String,
+        role: com.drmaysam.clinic.core.UserRole,
+        isActive: Boolean,
+        customPermissions: Set<Permission>
+    ): Boolean {
+        val res = runClinicCatching("فشل تحديث بيانات الموظف") {
+            userRepo.updateEmployee(
+                actor = currentUser,
+                userId = userId,
+                displayNameAr = displayNameAr,
+                displayNameEn = displayNameEn,
+                role = role,
+                isActive = isActive,
+                customPermissions = customPermissions
+            )
+            refreshAllData()
+        }
+        handleResult(res, successMsgAr = "تم تحديث حساب الموظف وصلاحياته")
+        return res is ClinicResult.Success
     }
 
     fun toggleLanguage() {
@@ -674,7 +798,7 @@ class ClinicDesktopStore(
                 userRepo.changeUserPin(currentUser, userId, newPin)
                 refreshAllData()
             },
-            successMsgAr = "تم تغيير رمز PIN بنجاح"
+            successMsgAr = "تم تحديث الرقم السري بنجاح"
         )
     }
 
@@ -703,6 +827,8 @@ class ClinicDesktopStore(
     }
 
     fun close() {
-        driver.close()
+        if (::driver.isInitialized) {
+            driver.close()
+        }
     }
 }

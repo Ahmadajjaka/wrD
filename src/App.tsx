@@ -18,18 +18,18 @@ type TabKey = 'build' | 'identity' | 'guides';
 
 const MODULES = [
   { name: 'core', descAr: 'النماذج، التعدادات، إدارة الأخطاء المركزية، التنسيق والعملات (SYP/USD)', descEn: 'Models, enums, centralized errors, currency & formatting' },
-  { name: 'security', descAr: 'تجزئة PIN بملح عشوائي PBKDF2، تشفير AES-256-GCM، وصلاحيات RBAC', descEn: 'PBKDF2 PIN hashing, AES-256-GCM encryption & RBAC' },
+  { name: 'security', descAr: 'تجزئة كلمات المرور والـ PIN بملح عشوائي PBKDF2، تشفير AES-256-GCM، وصلاحيات الموظفين RBAC', descEn: 'PBKDF2 secret/PIN hashing, AES-256-GCM encryption & granular staff RBAC' },
   { name: 'database', descAr: 'مخطط SQLDelight (17 جدول SQLite محلي)، المعاملات، وسجل التدقيق', descEn: 'SQLDelight schema (17 SQLite tables), transactions & audit log' },
   { name: 'patients', descAr: 'ملفات المرضى، الترقيم التلقائي DM-0001، التاريخ الطبي، المرفقات والأرشفة', descEn: 'Patient EMR, auto file numbers, medical history, attachments & archive' },
   { name: 'appointments', descAr: 'التقويم اليومي والأسبوعي والشهري، كشف التعارض، والحالات السبع والتنبيهات', descEn: 'Daily/weekly/monthly calendar, conflict detection & local reminders' },
   { name: 'medicalrecords', descAr: 'سجل الزيارات التراكمي غير القابل للاستبدال وربطه بالمواعيد', descEn: 'Non-overwriting cumulative visit records linked to appointments' },
-  { name: 'dentalchart', descAr: 'مخطط الأسنان التفاعلي FDI للأسنان الدائمة واللبنية والعلاجات والأشعة', descEn: 'Interactive FDI permanent & deciduous chart with per-tooth history' },
+  { name: 'dentalchart', descAr: 'مخطط الأسنان التشريحي الدقيق FDI (القواطع/الأنياب/الضواحك/الأرحاء بجذورها) والعلاجات والأشعة', descEn: 'Clinically anatomical FDI permanent & deciduous chart with roots and per-tooth history' },
   { name: 'billing', descAr: 'الخدمات، الفواتير التاريخية، الدفعات الجزئية، الصندوق، والمصاريف', descEn: 'Services, historical invoices, partial payments, cash register & expenses' },
   { name: 'reports', descAr: 'مؤشرات لوحة التحكم والتقارير المالية والسريرية من SQLite', descEn: 'Dashboard KPIs and financial/clinical analytics from SQLite' },
   { name: 'backup', descAr: 'النسخ الاحتياطي المشفر محلياً وإلى USB وفحص السلامة قبل الاستعادة', descEn: 'Encrypted local/USB backups with SHA-256 & integrity verification' },
   { name: 'printing', descAr: 'الطباعة المباشرة عبر طابعات Windows (فواتير، إيصالات، كشوفات)', descEn: 'Native Windows PrinterJob rendering for invoices & statements' },
   { name: 'export', descAr: 'تصدير PDF العربي (ICU4J + OpenPDF) وExcel (.xlsx) وCSV', descEn: 'Arabic PDF, Excel (.xlsx) & UTF-8 BOM CSV export' },
-  { name: 'desktopui', descAr: 'واجهات Compose Desktop الفاخرة، الشعار المتحرك، PIN، وتغليف MSI/EXE', descEn: 'Compose Multiplatform Desktop UI, animated DM logo & MSI/EXE packaging' },
+  { name: 'desktopui', descAr: 'شاشة بداية سينمائية بصوت مدمج، شعار DM ثلاثي الأبعاد، إدارة الموظفين وتغليف MSI/EXE', descEn: 'Cinematic splash with embedded audio, 3D DM emblem, staff auth & MSI/EXE packaging' },
 ];
 
 const TABLES = [

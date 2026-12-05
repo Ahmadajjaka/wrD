@@ -13,7 +13,10 @@ import androidx.compose.ui.window.rememberWindowState
 fun DrMaysamDesktopApp(store: ClinicDesktopStore) {
     DrMaysamTheme(language = store.settings.language) {
         when {
-            store.showSplash -> SplashScreen(onFinished = { store.showSplash = false })
+            store.showSplash && !store.hasCompletedSplashThisLaunch -> SplashScreen(
+                store = store,
+                onFinished = { store.completeSplash() }
+            )
             store.currentUser == null -> PinAuthScreen(store)
             else -> DesktopWorkspaceShell(store)
         }
@@ -21,7 +24,7 @@ fun DrMaysamDesktopApp(store: ClinicDesktopStore) {
 }
 
 fun main() = application {
-    val store = remember { ClinicDesktopStore() }
+    val store = remember { ClinicDesktopStore(initializeAsync = true) }
     DisposableEffect(Unit) {
         onDispose { store.close() }
     }

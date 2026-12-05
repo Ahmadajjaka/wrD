@@ -91,7 +91,12 @@ object DatabaseFactory {
 
         if (currentVersion == 0L) {
             ClinicDatabase.Schema.create(driver)
-            driver.execute(null, "PRAGMA user_version = 1;", 0)
+            driver.execute(null, "PRAGMA user_version = 2;", 0)
+        } else if (currentVersion == 1L) {
+            runCatching {
+                driver.execute(null, "ALTER TABLE Users ADD COLUMN custom_permissions TEXT NOT NULL DEFAULT '';", 0)
+            }
+            driver.execute(null, "PRAGMA user_version = 2;", 0)
         }
     }
 
@@ -113,17 +118,18 @@ object DatabaseFactory {
                 "consultation_fee_syp" to "75000.0",
                 "auto_lock_minutes" to "10",
                 "backup_directory" to defaultBackupsDir().absolutePath,
-                "secretary_can_view_financials" to "false"
+                "secretary_can_view_financials" to "false",
+                "startup_sound_muted" to "false"
             )
             defaults.forEach { (k, v) -> queries.upsertSetting(k, v, now) }
         }
 
-        // Seed default users (empty pin_hash until First-Run PIN Wizard sets them)
+        // Seed default users (empty pin_hash until First-Run Manager Setup sets credentials)
         val users = queries.getAllUsers().executeAsList()
         if (users.isEmpty()) {
             queries.insertUser(
                 id = "user-admin-drmaysam",
-                username = "dr_maysam",
+                username = "dr.maysam",
                 display_name_ar = "د. ميسم ماهر حج حمدو",
                 display_name_en = "Dr. Maysam Haj Hamdo",
                 role = UserRole.ADMIN.name,
@@ -131,6 +137,7 @@ object DatabaseFactory {
                 pin_salt = "",
                 is_active = 1L,
                 can_secretary_view_financials = 1L,
+                custom_permissions = "",
                 created_at = now
             )
             queries.insertUser(
@@ -143,6 +150,7 @@ object DatabaseFactory {
                 pin_salt = "",
                 is_active = 1L,
                 can_secretary_view_financials = 0L,
+                custom_permissions = "",
                 created_at = now
             )
         }

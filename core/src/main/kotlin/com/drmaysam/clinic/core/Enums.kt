@@ -21,8 +21,11 @@ enum class CurrencyCode(val symbolAr: String, val symbolEn: String) {
 }
 
 enum class UserRole(val titleAr: String, val titleEn: String) {
-    ADMIN("الطبيبة (مديرة النظام)", "Doctor (Admin)"),
-    SECRETARY("السكرتيرة", "Secretary");
+    ADMIN("المديرة — طبيبة الأسنان", "Clinic Director (Admin)"),
+    ASSISTANT_DOCTOR("طبيب/ة أسنان مساعد/ة", "Assistant Dentist"),
+    SECRETARY("السكرتيرة / الاستقبال", "Secretary / Reception"),
+    NURSE("ممرضة / مساعدة سريرية", "Dental Nurse"),
+    ACCOUNTANT("محاسب/ة", "Accountant");
 
     companion object {
         fun fromString(value: String?): UserRole =
